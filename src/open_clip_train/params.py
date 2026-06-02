@@ -480,6 +480,21 @@ def parse_args(args):
         help='A string to specify a specific distributed loss implementation.'
     )
 
+    parser.add_argument(
+        "--text-augmentation-dict",
+        default=None,
+        type=str,
+        help="Path to a JSON file containing a dictionary of text augmentations to apply. The keys are the texts that will be replaced and the value a list of possible augmentations. For example: {\"a photo of a cat\": [\"a picture of a cat\", \"a photo of a feline\"]}. During training, one of the augmentations will be randomly selected and applied to the text. If not specified, no text augmentation will be applied."
+    )
+
+    parser.add_argument(
+        "--text-augmentation-seed",
+        default=42,
+        type=int,
+        help="Random seed for text augmentation selection. Default is 42."
+    )
+
+
     args = parser.parse_args(args)
 
     if 'timm' not in args.opt:

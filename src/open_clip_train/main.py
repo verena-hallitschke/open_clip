@@ -395,6 +395,11 @@ def main(args):
 
     # initialize datasets
     tokenizer = get_tokenizer(args.model, cache_dir=args.cache_dir, context_length=args.force_context_length)
+    if args.text_augmentation_dict is not None and args.dataset_type not in ['csv']:
+        logging.warning('Augmentation is only supported for csv dataset types. Ignoring text_augmentation_dict for other types.')
+        if args.dataset_type != "auto":
+            args.text_augmentation_dict = None
+
     data = get_data(
         args,
         (preprocess_train, preprocess_val),

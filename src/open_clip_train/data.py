@@ -26,14 +26,33 @@ except ImportError:
     hvd = None
 
 
+def get_text_augmentation_function(text_augmentation_dict_path, random_seed=42):
+    if text_augmentation_dict_path is None:
+        return None
+
+    with open(text_augmentation_dict_path) as f:
+        text_augmentation_dict = json.load(f)
+
+    generator = random.Random(random_seed)
+    def augment_text(text):
+        # check if any dict keys are in the text, if so, randomly replace with one of the augmentations
+        for key, augmentations in text_augmentation_dict.items():
+            if key in text:
+                augmentation = generator.choice(augmentations)
+                text = text.replace(key, augmentation)
+        return text
+
+    return augment_text
+
 class CsvDataset(Dataset):
-    def __init__(self, input_filename, transforms, img_key, caption_key, sep="\t", tokenizer=None):
+    def __init__(self, input_filename, transforms, img_key, caption_key, sep="\t", tokenizer=None, text_transforms = None):
         logging.debug(f'Loading csv data from {input_filename}.')
         df = pd.read_csv(input_filename, sep=sep)
 
         self.images = df[img_key].tolist()
         self.captions = df[caption_key].tolist()
         self.transforms = transforms
+        self.text_transforms = text_transforms
         logging.debug('Done loading data.')
 
         self.tokenize = tokenizer
@@ -43,7 +62,12 @@ class CsvDataset(Dataset):
 
     def __getitem__(self, idx):
         images = self.transforms(Image.open(str(self.images[idx])))
-        texts = self.tokenize([str(self.captions[idx])])[0]
+
+        if self.text_transforms is not None:
+            texts = self.tokenize([self.text_transforms(str(self.captions[idx]))])[0]
+        else:
+
+            texts = self.tokenize([str(self.captions[idx])])[0]
         return images, texts
 
 
@@ -452,7 +476,11 @@ def get_csv_dataset(args, preprocess_fn, is_train, epoch=0, tokenizer=None):
         img_key=args.csv_img_key,
         caption_key=args.csv_caption_key,
         sep=args.csv_separator,
-        tokenizer=tokenizer
+        tokenizer=tokenizer,
+        text_transforms=get_text_augmentation_function(
+            args.text_augmentation_dict,
+            random_seed=args.text_augmentation_seed,
+        )
     )
     num_samples = len(dataset)
     sampler = DistributedSampler(dataset) if args.distributed and is_train else None
